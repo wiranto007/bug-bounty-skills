@@ -37,6 +37,7 @@ If you catch yourself thinking any of these, STOP.
 | "The code looks unsafe, reporting without tracing data flow" | Unsafe-looking code may have upstream validation | Trace the complete path from source to sink |
 | "Similar code was vulnerable elsewhere" | Each context has different validation, callers, and protections | Verify this specific instance independently |
 | "This is clearly critical" | Analysts are biased toward seeing bugs and overrating severity | Complete devil's advocate review; prove it with evidence |
+
 ## Step 0: Understand the Claim and Context
 
 Before any analysis, restate the bug in your own words. If you cannot do this clearly, ask for clarification. Half of false positives collapse at this step: the claim does not make coherent sense when restated precisely.
@@ -95,6 +96,7 @@ When verifying multiple bugs at once:
 2. Route each bug independently (some may be standard, others deep).
 3. Process all standard-routed bugs first, then deep-routed bugs.
 4. After all bugs are verified, check for **exploit chains**: findings that individually failed gate review may combine to form a viable attack.
+
 ## Standard Verification
 
 Linear single-pass checklist for straightforward bugs. Work through each step sequentially and document findings inline.
@@ -167,6 +169,7 @@ Answer these 7 questions. If any produces genuine uncertainty, escalate to deep 
 ### Step 6: Gate Review
 
 Apply all six gates from Gate Reviews below and all 14 items from the False Positive Patterns checklist below to reach a verdict.
+
 ## Deep Verification
 
 Full task-based verification for complex bugs. Use when routing selects the deep path, or when standard verification escalates.
@@ -267,6 +270,7 @@ BUG #3 FALSE POSITIVE - Integer underflow in packet_handler.c:142
   Gate 5 (Math Bounds) FAIL: validation at line 98 ensures packet_size >= 16,
   making (packet_size - header_size) >= 8. Underflow is mathematically impossible.
 ```
+
 ## Bug-Class Verification
 
 Different bug classes require different verification approaches. After classifying the bug in Step 0, apply the class-specific requirements below **in addition to** the generic verification phases.
@@ -381,6 +385,7 @@ Unsafe deserialization, object injection, gadget chain exploitation.
 - What deserialization library and version is in use? Are there known gadget chains for it?
 - Are there type restrictions, allowlists, or look-ahead deserialization filters that block dangerous classes?
 - For language-specific cases: Java `ObjectInputStream`, Python `pickle`, PHP `unserialize`, .NET `BinaryFormatter` each have different exploitation characteristics.
+
 ## False Positive Patterns
 
 Apply ALL items in this checklist to EACH potential bug during verification.
@@ -503,6 +508,7 @@ For each of the 13 questions from the devil's advocate review, document your ans
 
 Final Assessment: [Vulnerability confirmed/debunked with reasoning]
 ```
+
 ## Additional Hardened Rules
 
 The rules below were added from production hunting experience. Each one exists because a finding that passed the generic phases above still collapsed at triage. Apply them on top of the generic phases, not instead of them.
@@ -561,6 +567,7 @@ Record in the verification record: "revert/custom-error check: PASS/FAIL plus se
 Every impact number in a claim must come from executed output: a fork or local run's logs, or a read call against the pinned state. Never from the analyst's own off-chain arithmetic over raw state (hex times scale, manual unit conversion, assumed formulas). Off-chain arithmetic may *predict* a number; only execution *establishes* it. Narrative counts (participants, rows, totals) are matched against the raw logs the same way. Hex-to-decimal conversions must be done by tooling, never mentally: a misread slot value cost a full verification cycle in one real case.
 
 Record in the verification record: "impact numbers: all from executed output at pinned state: yes/no".
+
 ### Sequence Execution, Gate-Order Masking, Revert-Path Sweep
 
 1. **Execute the sequence, do not just read the guards (blocking and griefing claims).** A claim of the form "X blocks Y" must be proven by executing the FULL sequence: the attack step as the attacker, then the victim step as the owner, PLUS a control (victim step without the attack step). A finalize function that never clears the record the gated function checks on is not a block if the victim step still succeeds afterward.
