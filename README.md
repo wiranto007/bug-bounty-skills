@@ -13,8 +13,9 @@ Most public hunting playbooks optimize for volume: more payloads, more automatio
 | Skill | What it does |
 | --- | --- |
 | [dupe-radar](skills/dupe-radar/) | A duplicate pre-check that runs before validation and again before reporting. Scores a finding's duplicate risk (HIGH, MEDIUM, LOW) against GitHub repo and global advisories, known-issue lists, your own notes and lessons, and disclosed-report corpora, using the bundled `dupe_check.py` (Python 3, standard library only). Adds a hard gate on top: 3-state root-cause classification (same root cause found, surface unknowable, root cause confirmed new) and verdict-first presentation, so a duplicate is killed at the hypothesis stage instead of after triage. |
+| [fp-check](skills/fp-check/) | A false-positive check that verifies one suspected bug at a time and ends with a TRUE POSITIVE or FALSE POSITIVE verdict backed by documented evidence. Routes each claim to a standard or deep verification path (data flow, exploitability, impact, PoC, devil's advocate, six gates), with class-specific checks for memory corruption, logic bugs, races, integers, crypto, injection, info disclosure, DoS, and deserialization, plus hardened rules from production hunting: evidence floor, premise-vs-spec check, two-sided PoC, statistical sampling for timing signals, revert-path checks, fix-inversion proof, and a retraction discipline. |
 
-More skills will land here over time: audit patterns for smart contracts and web APIs, false-positive checking, evidence hygiene, and report verification disciplines.
+More skills will land here over time: audit patterns for smart contracts and web APIs, evidence hygiene, and report verification disciplines.
 
 ## How to use
 
@@ -41,7 +42,7 @@ Set `GITHUB_TOKEN` or `GH_TOKEN` in the environment for authenticated GitHub API
 
 ## Credits
 
-Methodology assembled from production hunting and from openly shared work by other hunters, always read in full and adapted rather than installed raw. Dupe Radar's hard-gate discipline was folded from rjrajput-web3/bughunter-skills, `duplicate-hard-gate`.
+Methodology assembled from production hunting and from openly shared work by other hunters, always read in full and adapted rather than installed raw. Dupe Radar's hard-gate discipline was folded from rjrajput-web3/bughunter-skills, `duplicate-hard-gate`. Fp-check is based on the Trail of Bits false-positive-check skill, hardened with rules folded from CVEngine, Kabantuhi/bug-bounty-audit-skill, NULL200OK, BoyzaVZ/bounty-hunter-toolkit, sunarus/bug-bounty-skills, and rjrajput-web3/bughunter-skills (see the Credits section at the end of its SKILL.md).
 
 ## License
 
