@@ -1,9 +1,28 @@
 ---
 name: bug-bounty-pre-send-verification
-description: "Verify a confirmed bug bounty finding's acquisition vector and correct its draft three times from primary sources before it is sent: trusted-role calibration, attacker-side vs victim-side acquisition barriers, a pre-severity gate, reachability from attacker-only state, draft completeness, a live-operations check, and three recorded correction passes. Use after a finding is confirmed and before its report goes out."
+description: "Verify a confirmed bug bounty finding before it is sent: proportional triage (full path, light path, abort), a root-cause duplicate check, the acquisition vector behind every precondition, trusted-role calibration, attacker-side vs victim-side acquisition barriers, a pre-severity gate, reachability from attacker-only state for contract and web/API findings, draft completeness, a live-operations check, three recorded correction passes, and a verification record template. Use after a finding is confirmed and before its report goes out."
 ---
 
 # Bug Bounty Pre-Send Verification
+
+## Triage: full path, light path, abort
+
+Verification effort should be proportional to what is at stake. Decide the path before anything else in this skill runs, and record the decision.
+
+- Full path: every section below, in order. Mandatory for any Critical or High candidate, and for any finding whose severity is disputed, uncertain, or likely to be argued down by the program.
+- Light path: for a Low whose impact is already certain and narrow. Run the duplicate check and the acquisition check, correct the draft in one focused pass (numbers, references, and the severity table only, each checked against the primary sources), attach the PoC package (it stays mandatory on every path), and keep the verification record to a single block.
+- Abort: stop and do not send when verification itself kills the finding: the acquisition path fails the gate in "Check the acquisition vector", the reachability verdict comes back "not reachable", or the duplicate check finds the same root cause already known. An aborted finding is a saved report slot, not a failed hunt; record the abort reason and move on.
+
+## Check for duplicates before drafting
+
+Duplicates are the most common way a finished report earns nothing, so check before the draft costs real effort. The dupe-radar skill in this collection is the tool built for this check; run it here, not only at discovery time.
+
+- Search the program's known-issue list, the target's repository and global advisories, disclosed reports for the same program, and your own notes and past submissions.
+- Compare by root cause, not by symptom. The unit of comparison is the broken check or invariant: two findings that share a root cause are the same finding even when the endpoint, parameter, or trigger differs.
+- The check ends in one of three states, and the state goes in the verification record:
+  - Same root cause found: the finding is already known. Do not send (abort, see "Triage" above).
+  - Surface unknowable: the sources cannot settle whether the root cause is already known. State that risk explicitly in the record and decide consciously whether the remaining value justifies sending.
+  - Root cause confirmed new: proceed to the acquisition check.
 
 ## Check the acquisition vector
 
@@ -23,7 +42,7 @@ description: "Verify a confirmed bug bounty finding's acquisition vector and cor
 
 ## Calibrate trusted-role verdicts
 
-- When the only barrier to exploitation is a single trusted-role key (a keeper or operator EOA), expect a by-design verdict even when the executed proof is complete: state that expectation explicitly in the verification record before sending, and cap the claimed severity at High with the trust caveat, never Critical.
+- When the only barrier to exploitation is a single trusted-role key (a keeper or operator EOA), expect a by-design verdict even when the executed proof is complete: state that expectation explicitly in the verification record before sending. As a default calibration, cap the claimed severity at High with the trust caveat rather than Critical. The default is a calibration, not a law: when the program's own published severity matrix, or its past verdicts, pay Critical for compromise of a privileged role, follow the program instead, and record the basis for the exception in the verification record.
 
 - When the finding has a process-honesty facet, where the operator can silently choose or rig the outcome and not just move funds, lead with that facet in the draft; it is the strongest argument a trusted-role finding has.
 
@@ -60,10 +79,20 @@ Folded from Onefine8/bug-bounty-skills, `bug-bounty-specialist` ("Prove reachabi
 - Write the verdict in the saved draft file BEFORE queuing or submitting the draft, as `reachable`, `reachable with stated capital`, or `not reachable`, and do not submit a draft marked `not reachable`. Hold sibling drafts that share the same unreachable step and record the same verdict in each of their files. Never raise severity or queue a draft to work around a `not reachable` verdict.
 - Split a partly reachable proof into a smaller reachable finding plus a separate held idea, and keep the held idea out of the submission queue.
 
+## Reachability for web and API findings
+
+The attacker-only state test is not contract-specific. For a web or API finding, translate the terms:
+
+- Attacker-only state means an unauthenticated session, or test accounts you own and nothing else. Anything the proof needs beyond that is injected state.
+- Injected state means data or privilege planted through access a real attacker does not have: an admin panel, database seeding, a staff-only feature, or another user's real data. A step that only works with injected state is unreachable until it is replaced with a step the attacker can perform live, exactly as with a fork proof.
+- IDOR: the target object must belong to a second test account you own, never to a real user. A proof that only works against real users' objects is unproven, and testing it that way is out of bounds.
+- SSRF: the internal target must be one a real attacker can actually reach and gain from. A response from an address that only resolves inside your own test setup proves the request left the server, not that an internal service is reachable.
+- Auth: judge every session precondition and every required victim interaction with the same acquisition-vector gate as a contract finding. If the victim has to click, log in, or hand something over first, the barrier is victim-side, and the victim-side barrier decides (see "Distinguish the two barriers").
+
 ## Draft completeness: adversarial self-check, title and format discipline
 
 - Every draft carries an **Adversarial Self-Check** section (folded from Onefine8, `bug-bounty-specialist`): every plausible objection with a rebuttal, such as "the owner signed it", "the audit already noted this", "duplicate of sibling X", "too contrived". An unanswered objection is a missing section. The draft is also checked complete BEFORE submit, not after: summary, affected contracts/functions, vulnerability details with the numbered attack sequence, quantified impact with honest bounds (what the attack CANNOT do), reproduction as numbered deterministic steps a stranger can follow from zero (the reproduction section IS the PoC: steps, commands, test file, observed result in one place), and a recommendation with the fix and how to verify it.
-- **Title format** (folded from intigriti/ai-report-writer): `[<ASSET>] - <Type> - <Endpoint>` on one line, type abbreviated (IDOR, RXSS/SXSS/DXSS, SSRF, CSRF, SQLi, RCE, etc.), endpoint short with path parameters in `<>`, never a full URL or a descriptive sentence, never longer than 90 characters; shorten the endpoint part first. Use it as the email subject line for self-hosted reports.
+- **Title format** (folded from intigriti/ai-report-writer): `[<ASSET>] - <Type> - <Endpoint>` on one line, type abbreviated (IDOR, RXSS/SXSS/DXSS, SSRF, CSRF, SQLi, RCE, etc.), endpoint short with path parameters in `<>`, never a full URL or a descriptive sentence, never longer than 90 characters; shorten the endpoint part first. Use it as the email subject line for email reports to self-hosted programs. This format is not universal: on a platform submission form, the platform's own fields govern, and the title format applies only as far as the platform allows a free subject or title field.
 - **State each behaviour once:** the outcome goes only in the final reproduction step ("observe that...", referencing the evidence); the description states the flaw, not the outcome. No separate "Observed result" section.
 - **PoC verbatim:** copy payloads, requests, and scripts exactly as tested; a changed payload is an unvalidated one. Flag problems instead of silently fixing them.
 - **PoC package ATTACHED, always:** no submission leaves without an attached PoC package, a zip of the actually-executed PoC scripts/tests plus their raw outputs (logs, request/response), on every channel (email, form, platform). The in-body reproduction section does NOT substitute for the attachment. If the package cannot be built from existing evidence artifacts, the finding is HELD and reported as a blocker, never sent narrative-only. Origin: reports closed as Not Applicable solely because no supporting file was attached.
@@ -87,11 +116,13 @@ Folded from rjrajput-web3/bughunter-skills, `deep-hunt` Phase 6 step 5. Before f
 
 - Check that every cross reference points to the right control, row, and table during each pass.
 
-- Record each pass in the verification record, with what it checked and what it changed.
+- Record each pass in the verification record. A pass record is evidence, not a formality, and must contain three things: (a) the concrete list of items that pass checked, (b) the primary source quoted or cited for each check, and (c) every change actually made, written as before to after. A record that only says "checked, no errors", with no checklist and no source, counts as a pass that never happened; run the pass again and record it properly.
 
 - Re-run the pre-report gate when a correction changes a claim, a number, or a reference in a material way.
 
 - Do not send the draft until all three passes are recorded and no pass found a new error.
+
+- On the light path (see "Triage"), the single focused correction pass replaces the three passes, and its record is one block with the same three contents: what was checked, the primary source, and the changes as before to after.
 
 ## Confirm delivery after sending
 
@@ -104,6 +135,33 @@ Folded from rjrajput-web3/bughunter-skills, `deep-hunt` Phase 6 step 5. Before f
 - Claim the verified draft in your tracking before you send, so parallel work cannot send the same finding twice.
 
 - Know the submission channel and its gates before deep verification starts, so the verification work is aimed at what the channel will actually check.
+
+## Verification record template
+
+Keep one record per finding, and fill it in as the checks run. It is a working template, not extra paperwork.
+
+```markdown
+Finding:
+Program:
+Date:
+Path taken: full / light / aborted (reason)
+Duplicate check: sources searched: ; root-cause state: same root found / surface unknowable / confirmed new
+Acquisition vector:
+In-scope source:
+Barrier: attacker-side / victim-side / none
+Reachability verdict: reachable / reachable with stated capital / not reachable
+Pre-severity answers (Critical and High candidates):
+  1.
+  2.
+  3.
+  4.
+  5.
+Correction pass 1: checked: ; primary source: ; changes: before -> after
+Correction pass 2: checked: ; primary source: ; changes: before -> after
+Correction pass 3: checked: ; primary source: ; changes: before -> after
+PoC package: file name: ; executed by: (command or steps)
+Delivery confirmation: recipient, body, and attachments re-read in sent mailbox; bounce check:
+```
 
 ## Credits
 
